@@ -66,7 +66,7 @@ jobs:
           context: ./AmigoNcompra_api
           file: ./AmigoNcompra_api/Dockerfile
           push: true
-          tags: ghcr.io/mayyzenacs/amigo-api:latest
+          tags: ghcr.io/mayradevcs/amigo-api:latest
 
       - name: Build and Push Web
         uses: docker/build-push-action@v6
@@ -74,7 +74,7 @@ jobs:
           context: ./AmigoNcompra-web
           file: ./AmigoNcompra-web/Dockerfile
           push: true
-          tags: ghcr.io/mayyzenacs/amigo-web:latest
+          tags: ghcr.io/mayradevcs/amigo-web:latest
 
   deploy-to-vps:
     runs-on: ubuntu-24.04-arm
