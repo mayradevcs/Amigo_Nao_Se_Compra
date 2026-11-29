@@ -1,38 +1,46 @@
 using System.Text.Json.Serialization;
 using AmigoNcompra_api.Data;
 using AmigoNcompra_api.Extensions;
-using Microsoft.EntityFrameworkCore;
-using CloudinaryDotNet;
 using AmigoNcompra_api.Models;
 using AmigoNcompra_api.utils;
-
-var builder = WebApplication.CreateBuilder(args);
+using CloudinaryDotNet;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
 
 DotNetEnv.Env.Load();
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
-                       ?? (builder.Environment.IsProduction() 
-                            ? "Data Source=/app/data/amigonaosecompra.db" 
-                            : "Data Source=data/amigonaosecompra.db"); 
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+                       ?? (builder.Environment.IsProduction()
+                            ? "Data Source=/app/data/amigonaosecompra.db"
+                            : "Data Source=data/amigonaosecompra.db");
 
 var cloudName = Environment.GetEnvironmentVariable("CLOUD_NAME");
 var apiKey = Environment.GetEnvironmentVariable("API_KEY");
 var apiSecret = Environment.GetEnvironmentVariable("API_SECRET");
 var account = new Account(cloudName, apiKey, apiSecret);
-var cloudinaryInstance = new Cloudinary(account);
-cloudinaryInstance.Api.Secure = true;
+var cloudinaryInstance = new Cloudinary(account) { Api = { Secure = true } };
 builder.Services.AddSingleton(cloudinaryInstance);
 
-builder.Services.ConfigureHttpJsonOptions(options => {
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(connectionString));
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var allowedOrigins = Environment.GetEnvironmentVariable("ALLOWED_ORIGINS")
-                     ?? (builder.Environment.IsProduction() 
-                         ? "https://amigonaosecompra.mayradev.me" 
+                     ?? (builder.Environment.IsProduction()
+                         ? "https://amigonaosecompra.mayradev.me"
                          : "http://localhost:5173;http://localhost:8080");
 
 var origins = allowedOrigins.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -42,8 +50,9 @@ if (origins.Length == 0 || origins.Any(origin => origin.Contains('*')))
     throw new InvalidOperationException("ALLOWED_ORIGINS deve conter origens explícitas sem wildcard '*' quando credenciais são permitidas.");
 }
 
-builder.Services.AddCors(options => {
-    options.AddPolicy("AllowReact", policy => 
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowReact", policy =>
         policy.WithOrigins(origins)
               .AllowAnyMethod()
               .AllowAnyHeader()
@@ -51,26 +60,22 @@ builder.Services.AddCors(options => {
 });
 
 builder.Services.RateLimitingConfig();
-
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddJwtAuthentication();
-builder.Services.AddDbContext<AppDbContext>();
-
 builder.Services.AddHttpClient();
-
-builder.Services.AddOpenApi();
-
 builder.Services.AddMemoryCache();
-
+builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 builder.Services.AddOutputCache(options =>
 {
-    options.AddBasePolicy(builder => builder.Expire(TimeSpan.FromMinutes(2)));
+    options.AddBasePolicy(b => b.Expire(TimeSpan.FromMinutes(2)));
 });
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
 {
@@ -83,6 +88,7 @@ app.UseCors("AllowReact");
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
+    var logger = services.GetRequiredService<ILogger<Program>>();
     try
     {
         var context = services.GetRequiredService<AppDbContext>();
@@ -90,44 +96,49 @@ using (var scope = app.Services.CreateScope())
         {
             context.Database.Migrate();
         }
+        await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
     }
     catch (Exception ex)
     {
-        var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogError(ex, "Error while applying migrations.");
+        logger.LogError(ex, "Erro ao aplicar migrations ou configurar WAL mode no SQLite.");
     }
 }
 
 app.UseRateLimiter();
-app.UseAuthentication(); 
+app.UseAuthentication();
 app.UseAuthorization();
+app.UseOutputCache();
 
 var apiGroup = app.MapGroup("/api");
-
 apiGroup.MapAuthEndpoints();
 apiGroup.MapOngEndpoints();
 apiGroup.MapPetEndpoints();
 
-app.UseOutputCache();
-
 app.MapGet("/health", () => Results.Ok());
 
-_ = Task.Run(async () => await SeedCities(app)); 
+_ = Task.Run(() => SeedCitiesAsync(app.Services, app.Lifetime.ApplicationStopping));
 
-async Task SeedCities(WebApplication app)
+app.Run();
+
+static async Task SeedCitiesAsync(IServiceProvider rootServices, CancellationToken cancellationToken)
 {
-    using var scope = app.Services.CreateScope();
+    using var scope = rootServices.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-    if (await db.Cities.AnyAsync()) return;
-
-    var client = new HttpClient();
+    var httpClientFactory = scope.ServiceProvider.GetRequiredService<IHttpClientFactory>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 
     try
     {
-        var response = await client.GetFromJsonAsync<List<IBGECity>>("https://servicodados.ibge.gov.br/api/v1/localidades/municipios");
+        if (await db.Cities.AnyAsync(cancellationToken)) return;
 
-        if (response != null)
+        using var client = httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
+
+        var response = await client.GetFromJsonAsync<List<IBGECity>>(
+            "https://servicodados.ibge.gov.br/api/v1/localidades/municipios",
+            cancellationToken);
+
+        if (response is { Count: > 0 })
         {
             var cities = response.Select(c => new CityReference
             {
@@ -137,18 +148,19 @@ async Task SeedCities(WebApplication app)
             }).ToList();
 
             db.Cities.AddRange(cities);
-            await db.SaveChangesAsync();
-            
-            Console.WriteLine($"[SEED]: {cities.Count} cidades importadas com sucesso.");
+            await db.SaveChangesAsync(cancellationToken);
+
+            logger.LogInformation("[SEED]: {Count} cidades importadas com sucesso.", cities.Count);
         }
+    }
+    catch (OperationCanceledException)
+    {
+        logger.LogWarning("[SEED]: Importação de cidades cancelada pelo desligamento da aplicação.");
     }
     catch (Exception ex)
     {
-        Console.WriteLine($"[SEED ERROR]: Falha ao buscar cidades do IBGE: {ex.Message}");
+        logger.LogError(ex, "[SEED ERROR]: Falha ao buscar cidades do IBGE.");
     }
 }
-
-
-app.Run();
 
 public record IBGECity(int id, string nome);
