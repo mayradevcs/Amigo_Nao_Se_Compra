@@ -75,7 +75,7 @@ export default function Privacy() {
 
               <div className="flex flex-col bg-slate-800 border-2 border-slate-700 p-4 rounded-2xl w-full md:w-fit">
                 <span className="text-orange-500 font-black uppercase text-sm md:text-sm tracking-[0.2em] block mb-2">
-                  E-mail para solicitações
+                  Linkedin para solicitações
                 </span>
                 <a
                   href="https://www.linkedin.com/in/mayradev"

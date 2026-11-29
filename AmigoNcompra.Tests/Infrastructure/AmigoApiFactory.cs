@@ -7,6 +7,7 @@ using AmigoNcompra_api.utils;
 using CloudinaryDotNet;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -32,6 +33,7 @@ public sealed class AmigoApiFactory : WebApplicationFactory<AppDbContext>
 
     private readonly string _dbPath;
     private readonly EnvironmentScope _environmentScope;
+    private readonly ClearableOutputCacheStore _outputCacheStore = new();
     private int _ipSequence;
 
     public FakeHttpMessageHandler CloudinaryHandler { get; } = new();
@@ -43,7 +45,7 @@ public sealed class AmigoApiFactory : WebApplicationFactory<AppDbContext>
 
         _environmentScope = new EnvironmentScope(
             ("JWT_KEY", TestJwtKey),
-            ("JWT_EXPIRES_HOURS", "2"),
+            ("JWT_EXPIRES_MINUTES", "15"),
             ("CLOUD_NAME", "test-cloud"),
             ("API_KEY", "test-key"),
             ("API_SECRET", "test-secret"),
@@ -80,12 +82,18 @@ public sealed class AmigoApiFactory : WebApplicationFactory<AppDbContext>
             services.AddSingleton(httpClientFactory);
 
             services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>();
+
+            services.RemoveAll<IOutputCacheStore>();
+            services.AddSingleton<IOutputCacheStore>(_outputCacheStore);
         });
     }
 
-    public HttpClient CreateClientWithIp(string? ip = null)
+    public HttpClient CreateClientWithIp(string? ip = null, bool handleCookies = true)
     {
-        var client = CreateClient();
+        var client = CreateClient(new WebApplicationFactoryClientOptions
+        {
+            HandleCookies = handleCookies
+        });
         var clientIp = ip ?? NextTestIp();
         client.DefaultRequestHeaders.Add(TestClientIpStartupFilter.HeaderName, clientIp);
         return client;
@@ -123,14 +131,17 @@ public sealed class AmigoApiFactory : WebApplicationFactory<AppDbContext>
     {
         var cache = Services.GetRequiredService<IMemoryCache>();
         cache.Remove("all_cities_list");
+        _outputCacheStore.Clear();
     }
 
     public async Task ResetStateAsync()
     {
         ResetHandlersToDefaults();
+        _outputCacheStore.Clear();
 
         await ExecuteDbAsync(async db =>
         {
+            await db.RefreshTokens.ExecuteDeleteAsync();
             await db.Ongs.ExecuteDeleteAsync();
             await db.Pets.ExecuteDeleteAsync();
             await db.Cities.ExecuteDeleteAsync();

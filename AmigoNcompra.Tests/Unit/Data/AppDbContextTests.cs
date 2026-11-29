@@ -60,6 +60,7 @@ public sealed class AppDbContextTests
         var ongEntity = context.Model.FindEntityType(typeof(Ong))!;
         var petEntity = context.Model.FindEntityType(typeof(Pet))!;
         var cityEntity = context.Model.FindEntityType(typeof(CityReference))!;
+        var refreshTokenEntity = context.Model.FindEntityType(typeof(RefreshToken))!;
 
         var ongNameIndex = ongEntity.GetIndexes().Single(i => i.Properties.Select(p => p.Name).SequenceEqual(["Name"]));
         var ongWebsiteIndex = ongEntity.GetIndexes().Single(i => i.Properties.Select(p => p.Name).SequenceEqual(["Website"]));
@@ -69,6 +70,8 @@ public sealed class AppDbContextTests
 
         var petPhotoIndex = petEntity.GetIndexes().Single(i => i.Properties.Select(p => p.Name).SequenceEqual(["Photo"]));
         var cityNormalizedIndex = cityEntity.GetIndexes().Single(i => i.Properties.Select(p => p.Name).SequenceEqual(["NormalizedName"]));
+        var refreshHashIndex = refreshTokenEntity.GetIndexes().Single(i => i.Properties.Select(p => p.Name).SequenceEqual(["TokenHash"]));
+        var refreshFamilyIndex = refreshTokenEntity.GetIndexes().Single(i => i.Properties.Select(p => p.Name).SequenceEqual(["FamilyId"]));
 
         Assert.Multiple(() =>
         {
@@ -88,6 +91,14 @@ public sealed class AppDbContextTests
 
             Assert.That(cityNormalizedIndex.IsUnique, Is.False);
             Assert.That(cityEntity.FindPrimaryKey()!.Properties.Single().Name, Is.EqualTo(nameof(CityReference.Id)));
+
+            Assert.That(refreshHashIndex.IsUnique, Is.True);
+            Assert.That(refreshFamilyIndex.IsUnique, Is.False);
+            Assert.That(refreshTokenEntity.FindProperty(nameof(RefreshToken.TokenHash))!.GetMaxLength(), Is.EqualTo(64));
+            Assert.That(refreshTokenEntity.FindProperty(nameof(RefreshToken.Username))!.GetMaxLength(), Is.EqualTo(100));
+            Assert.That(refreshTokenEntity.FindProperty(nameof(RefreshToken.Role))!.GetMaxLength(), Is.EqualTo(50));
+            Assert.That(refreshTokenEntity.FindProperty(nameof(RefreshToken.ReplacedByTokenHash))!.GetMaxLength(), Is.EqualTo(64));
+            Assert.That(context.Database.HasPendingModelChanges(), Is.False);
         });
     }
 
@@ -256,6 +267,84 @@ public sealed class AppDbContextTests
 
         var count = await context.Ongs.CountAsync();
         Assert.That(count, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task RefreshToken_DuplicateTokenHash_ThrowsDbUpdateException()
+    {
+        await using var context = CreateMigratedContext();
+        var duplicateHash = new string('a', 64);
+
+        context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            TokenHash = duplicateHash,
+            Username = "admin",
+            Role = "Admin",
+            FamilyId = Guid.NewGuid(),
+            CreatedAtUtc = DateTime.UtcNow,
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(8)
+        });
+        await context.SaveChangesAsync();
+
+        context.ChangeTracker.Clear();
+        context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            TokenHash = duplicateHash,
+            Username = "admin",
+            Role = "Admin",
+            FamilyId = Guid.NewGuid(),
+            CreatedAtUtc = DateTime.UtcNow,
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(8)
+        });
+
+        await Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Migrate_PreExistingVpsDatabaseWithData_PreservesAllExistingRows(bool hasInitialMigrationHistory)
+    {
+        await using (var rawConn = new SqliteConnection($"Data Source={_dbPath}"))
+        {
+            await rawConn.OpenAsync();
+            await using var cmd = rawConn.CreateCommand();
+            cmd.CommandText = """
+                CREATE TABLE "Cities" ("Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "Name" TEXT NOT NULL, "NormalizedName" TEXT NOT NULL);
+                CREATE TABLE "Ongs" ("Id" TEXT NOT NULL PRIMARY KEY, "Name" TEXT NOT NULL, "City" TEXT NOT NULL, "NormalizedCity" TEXT NOT NULL, "Website" TEXT NULL, "Contact" TEXT NOT NULL, "Activities" INTEGER NOT NULL, "About" TEXT NOT NULL, "Photo" TEXT NOT NULL);
+                CREATE TABLE "Pets" ("Id" TEXT NOT NULL PRIMARY KEY, "Name" TEXT NOT NULL, "Photo" TEXT NOT NULL);
+                INSERT INTO "Cities" ("Id", "Name", "NormalizedName") VALUES (3550308, 'São Paulo', 'SAOPAULO');
+                INSERT INTO "Ongs" ("Id", "Name", "City", "NormalizedCity", "Website", "Contact", "Activities", "About", "Photo") VALUES ('11111111-1111-1111-1111-111111111111', 'ONG Preservada', 'São Paulo', 'SAOPAULO', 'https://preservada.org', 'contato@preservada.org', 1, 'Dados reais da VPS', 'https://img.test/preservada.jpg');
+                INSERT INTO "Pets" ("Id", "Name", "Photo") VALUES ('22222222-2222-2222-2222-222222222222', 'Caramelo', 'https://img.test/caramelo.jpg');
+                """;
+            await cmd.ExecuteNonQueryAsync();
+
+            if (hasInitialMigrationHistory)
+            {
+                await using var historyCmd = rawConn.CreateCommand();
+                historyCmd.CommandText = """
+                    CREATE TABLE "__EFMigrationsHistory" ("MigrationId" TEXT NOT NULL PRIMARY KEY, "ProductVersion" TEXT NOT NULL);
+                    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion") VALUES ('20260528232859_InitialCreate', '10.0.7');
+                    """;
+                await historyCmd.ExecuteNonQueryAsync();
+            }
+        }
+
+        await using var context = CreateMigratedContext();
+
+        var cityCount = await context.Cities.CountAsync();
+        var ong = await context.Ongs.SingleAsync();
+        var pet = await context.Pets.SingleAsync();
+        var refreshCount = await context.RefreshTokens.CountAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cityCount, Is.EqualTo(1));
+            Assert.That(ong.Name, Is.EqualTo("ONG Preservada"));
+            Assert.That(pet.Name, Is.EqualTo("Caramelo"));
+            Assert.That(refreshCount, Is.EqualTo(0));
+        });
     }
 
     private static void TryDeleteFile(string path)

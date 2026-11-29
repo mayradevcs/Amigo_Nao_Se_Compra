@@ -15,11 +15,13 @@ import {
 } from "lucide-react";
 import { useOngManagement } from "../hooks/useOngManagement";
 import { usePetManagement } from "../hooks/usePetManagement";
+import { useAuth } from "../contexts/AuthContext";
 import { ACTIVITY_FLAGS, type DashboardView } from "../types/admin";
 
 export function AdminDashboard() {
   const [view, setView] = useState<DashboardView>("list-ongs");
   const navigate = useNavigate();
+  const { logout } = useAuth();
   const ongMgmt = useOngManagement();
   const petMgmt = usePetManagement();
 
@@ -31,8 +33,8 @@ export function AdminDashboard() {
     }
   }, [view]);
 
-  const handleLogout = () => {
-    localStorage.removeItem("@AmigoNCompra:token");
+  const handleLogout = async () => {
+    await logout();
     navigate("/");
   };
 

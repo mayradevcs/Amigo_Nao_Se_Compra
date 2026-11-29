@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { Lock, User, PawPrint, ArrowLeft } from "lucide-react";
-import api from "../services/api";
+import { useAuth } from "../contexts/AuthContext";
 
 export function AdmLogin() {
   const [username, setUsername] = useState("");
@@ -9,7 +9,20 @@ export function AdmLogin() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const { isAuthenticated, isBootstrapping, login } = useAuth();
   const navigate = useNavigate();
+
+  if (isBootstrapping) {
+    return (
+      <div className="min-h-screen bg-orange-50 flex items-center justify-center text-slate-500 font-bold">
+        Verificando sessão...
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/admin/painel" replace />;
+  }
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -17,13 +30,9 @@ export function AdmLogin() {
     setError("");
 
     try {
-      const response = await api.post("/login", { username, password });
-
-      const { token } = response.data;
-      localStorage.setItem("@AmigoNCompra:token", token);
-
+      await login(username, password);
       navigate("/admin/painel");
-    } catch (err: any) {
+    } catch {
       setError("Acesso negado. Credenciais inválidas.");
     } finally {
       setIsLoading(false);

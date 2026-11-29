@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -15,8 +18,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Run Backend Test Suite
+        run: dotnet test --project AmigoNcompra.Tests/AmigoNcompra.Tests.csproj
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Frontend Dependencies
+        working-directory: AmigoNcompra-web
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck & Build Frontend
+        working-directory: AmigoNcompra-web
+        run: bun run build
+
   build-and-push:
     runs-on: ubuntu-24.04-arm
+    needs: test
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6

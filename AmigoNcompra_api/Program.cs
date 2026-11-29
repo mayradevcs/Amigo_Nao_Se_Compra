@@ -33,9 +33,14 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 var allowedOrigins = Environment.GetEnvironmentVariable("ALLOWED_ORIGINS")
                      ?? (builder.Environment.IsProduction() 
                          ? "https://amigonaosecompra.mayradev.me" 
-                         : "http://localhost:8080");
+                         : "http://localhost:5173;http://localhost:8080");
 
-var origins = allowedOrigins.Split(';');
+var origins = allowedOrigins.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+if (origins.Length == 0 || origins.Any(origin => origin.Contains('*')))
+{
+    throw new InvalidOperationException("ALLOWED_ORIGINS deve conter origens explícitas sem wildcard '*' quando credenciais são permitidas.");
+}
 
 builder.Services.AddCors(options => {
     options.AddPolicy("AllowReact", policy => 
