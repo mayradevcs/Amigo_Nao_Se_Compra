@@ -24,7 +24,7 @@ Esta plataforma foi desenvolvida para o projeto de extensão universitário de E
 
 - **.NET 10:** MinimalAPI completa com autentificação JWT.
 - **Entity Framework Core:** ORM com migrations.
-- **SQLite:** Banco de dados leve e compacto escolhido pelo desafio de subir o site em uma VPS de apenas 512MB de ram.
+- **SQLite:** Banco de dados leve e compacto escolhido pelo desafio inicial de subir o site em uma VPS de apenas 512MB de ram.
 
 ### Frontend
 
@@ -36,3 +36,35 @@ Esta plataforma foi desenvolvida para o projeto de extensão universitário de E
 - **Nginx:** Proxy reverso e servidor web apoiado por um Nginx Master container na VPS.
 - **GitHub Actions:** Pipeline de CI/CD automatizado.
 - **Cloudflare:** Camada de segurança e aceleração (DNS, Proxy e Web Analytics).
+
+## Testes Automatizados e Cobertura
+
+O projeto conta com uma suíte de **79 testes automatizados** (unitários e de integração dos endpoints Minimal API) em `AmigoNcompra.Tests`, utilizando a arquitetura moderna do **.NET 10** com **Microsoft.Testing.Platform (MTP)**.
+
+### Ferramentas Utilizadas
+
+- **.NET 10 (LTS) + Microsoft.Testing.Platform (MTP):** Runner nativo habilitado via `global.json`, substituindo o legado VSTest para execução direta e coleta nativa de cobertura.
+- **NUnit 5 (`5.0.0`) + NUnit3TestAdapter (`6.3.1`) + NUnit.Analyzers (`4.15.0`):** Framework de testes unitários e de integração com analisadores Roslyn para boas práticas.
+- **Microsoft.AspNetCore.Mvc.Testing (`10.0.15`):** `WebApplicationFactory` para testes de integração de ponta a ponta dos endpoints, autenticação JWT, CORS, cache e rate limiting com banco SQLite temporário isolado.
+- **NSubstitute (`6.2.0`):** Biblioteca de mocks para isolar dependências externas como `IHttpClientFactory` (Webhook do Discord) e upload de imagens (Cloudinary).
+- **Microsoft.Testing.Extensions.CodeCoverage (`18.12.0`) + ReportGenerator (`5.5.1`):** Coleta de cobertura no formato Cobertura e geração de relatórios HTML/texto (excluindo arquivos auto-gerados de `Migrations/` e `obj/`).
+
+### Resumo da Cobertura
+
+- **Testes executados:** 79 aprovados (0 falhas, 0 ignorados)
+- **Cobertura de linhas:** **95,1%** (550 de 578 linhas cobríveis)
+- **Cobertura de branches:** **89%** (130 de 146 branches)
+- **Cobertura de métodos:** **100%** (37 de 37 métodos)
+- **100% de cobertura** em `AppDbContext`, `AuthEndpoints`, `OngEndpoints`, `PetEndpoints`, `Utils` (`Extensions`, `NormalizeCity`, `TokenService`), `Models` e `DTOs` (`Program.cs` em **71,1%**).
+
+![Relatório de Cobertura de Testes](docs/coverage-report.png)
+
+### Como Executar
+
+```bash
+# Rodar toda a suíte de testes
+dotnet test --project AmigoNcompra.Tests/AmigoNcompra.Tests.csproj
+
+# Rodar os testes e gerar arquivo de cobertura Cobertura
+dotnet test --project AmigoNcompra.Tests/AmigoNcompra.Tests.csproj --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+```
