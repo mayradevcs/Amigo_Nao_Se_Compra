@@ -39,14 +39,14 @@ public sealed class RateLimitingTests
         // Exhaust the 5 permits in the 1-minute sliding window.
         for (var i = 0; i < 5; i++)
         {
-            var res = await client.PostAsJsonAsync("/api/login", badLogin);
+            var res = await client.PostAsJsonAsync("/api/auth/login", badLogin);
             Assert.That(res.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         }
 
         // Launch 6 concurrent requests: 5 enter the queue (QueueLimit = 5), 6th is rejected immediately with 429.
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var pending = Enumerable.Range(0, 6)
-            .Select(_ => client.PostAsJsonAsync("/api/login", badLogin, cts.Token))
+            .Select(_ => client.PostAsJsonAsync("/api/auth/login", badLogin, cts.Token))
             .ToList();
 
         var firstCompleted = await Task.WhenAny(pending);

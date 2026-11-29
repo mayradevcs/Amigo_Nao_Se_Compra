@@ -15,7 +15,7 @@ lerna-debug.log*
 ## Dependencies
 node_modules/
 
-## Build outputs
+TestResults/
 dist/
 build/
 out/
@@ -47,7 +47,7 @@ obj/
 *.sln
 .sln
 *.sln
-Migrations/
+./TestResults
 
 
 ## IDE/editor

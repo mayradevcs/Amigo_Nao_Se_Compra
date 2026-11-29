@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
     public DbSet<Ong> Ongs => Set<Ong>(); 
     public DbSet<Pet> Pets => Set<Pet>();
     public DbSet<CityReference> Cities => Set<CityReference>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -51,6 +52,25 @@ public class AppDbContext : DbContext
         {
             entity.HasKey(c => c.Id);
             entity.HasIndex(c => c.NormalizedName); 
+        });
+
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            entity.HasIndex(r => r.TokenHash).IsUnique();
+            entity.HasIndex(r => r.FamilyId);
+
+            entity.Property(r => r.TokenHash)
+                .IsRequired()
+                .HasMaxLength(64);
+            entity.Property(r => r.Username)
+                .IsRequired()
+                .HasMaxLength(100);
+            entity.Property(r => r.Role)
+                .IsRequired()
+                .HasMaxLength(50);
+            entity.Property(r => r.ReplacedByTokenHash)
+                .HasMaxLength(64);
         });
 
         base.OnModelCreating(modelBuilder);
