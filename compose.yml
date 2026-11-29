@@ -12,12 +12,11 @@ services:
     networks:
       - main_network
     healthcheck:
-      test: "wget -qO- http://127.0.0.1:8080/health || exit 1"
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health || exit 1"]
       interval: 10s
-      timeout: 10s
+      timeout: 5s
       retries: 5
       start_period: 15s
-
     logging:
       driver: "json-file"
       options:
@@ -28,14 +27,11 @@ services:
     image: ghcr.io/mayradevcs/amigo-web:latest
     container_name: amigo-web
     restart: unless-stopped
-    env_file:
-      - .env
     depends_on:
       amigo-api:
         condition: service_healthy
     networks:
       - main_network
-
     logging:
       driver: "json-file"
       options:
