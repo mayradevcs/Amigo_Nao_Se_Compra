@@ -92,7 +92,7 @@ export default function Privacy() {
 
           <footer className="mt-12 pt-12 border-t-2 border-slate-50 text-center">
             <p className="text-slate-400 text-sm font-black uppercase tracking-widest">
-              Última atualização: Maio de 2026
+              Última atualização: Novembro de 2026
             </p>
           </footer>
         </div>

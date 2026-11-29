@@ -9,7 +9,7 @@ namespace AmigoNcompra_api.utils;
 
 public class TokenService
 {
-    public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromHours(8);
+    public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromHours(4);
 
     public string GenerateToken(string email, string role)
     {
