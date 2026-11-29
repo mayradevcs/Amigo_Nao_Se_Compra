@@ -1,6 +1,6 @@
 services:
   amigo-api:
-    image: ghcr.io/mayyzenacs/amigo-api:latest
+    image: ghcr.io/mayradevcs/amigo-api:latest
     container_name: amigo-api
     restart: unless-stopped
     environment:
@@ -25,7 +25,7 @@ services:
         max-file: "3"
 
   amigo-web:
-    image: ghcr.io/mayyzenacs/amigo-web:latest
+    image: ghcr.io/mayradevcs/amigo-web:latest
     container_name: amigo-web
     restart: unless-stopped
     env_file:
