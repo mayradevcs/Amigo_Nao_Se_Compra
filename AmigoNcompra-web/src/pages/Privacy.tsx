@@ -78,10 +78,13 @@ export default function Privacy() {
                   E-mail para solicitações
                 </span>
                 <a
-                  href="mailto:mayyzenacontato@gmail.com"
-                  className="text-sm md:text-lg font-mono font-bold hover:text-orange-400 transition-colors break-all md:break-normal"
+                  href="https://www.linkedin.com/in/mayradev"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Acessar perfil no LinkedIn de Mayra Pereira"
+                  className="text-sm md:text-lg font-mono font-bold hover:text-orange-400 transition-colors wrap-break-word"
                 >
-                  mayyzenacontato@gmail.com
+                  linkedin.com/in/mayradev
                 </a>
               </div>
             </div>
