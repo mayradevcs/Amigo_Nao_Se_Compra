@@ -40,7 +40,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 var allowedOrigins = Environment.GetEnvironmentVariable("ALLOWED_ORIGINS")
                      ?? (builder.Environment.IsProduction()
-                         ? "https://amigonaosecompra.mayradev.me"
+                         ? "https://amigonaosecompra.mayradev.dev"
                          : "http://localhost:5173;http://localhost:8080");
 
 var origins = allowedOrigins.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
