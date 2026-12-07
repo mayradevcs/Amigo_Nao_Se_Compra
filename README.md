@@ -10,7 +10,7 @@
 ![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker&style=flat-square)
 ![Nginx](https://img.shields.io/badge/Nginx-Proxy-green?logo=nginx&style=flat-square)
 
-[visite o site](https://amigonaosecompra.mayradev.me/)
+[visite o site](https://amigonaosecompra.mayradev.dev/)
 
 </div>
 

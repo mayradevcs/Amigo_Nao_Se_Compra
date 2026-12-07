@@ -81,7 +81,7 @@ export const Footer = () => {
                   Linkedin
                 </a>{" "}
                 <a
-                  href="https://mayradev.me"
+                  href="https://mayradev.dev"
                   target="_blank"
                   className="font-black text-slate-500 hover:text-orange-500 transition-all text-sm"
                 >
